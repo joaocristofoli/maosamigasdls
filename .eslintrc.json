@@ -1,0 +1,30 @@
+{
+  "extends": ["next/core-web-vitals"],
+  "parser": "@typescript-eslint/parser",
+  "plugins": ["@typescript-eslint"],
+  "rules": {
+    "no-restricted-globals": [
+      "error",
+      {
+        "name": "fetch",
+        "message": "❌ Não use fetch() direto. Use fetchJson() ou fetchMutation() de '@/lib/api'. Eles já validam response.ok, tratam erros, e tipam o retorno."
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "window",
+        "property": "fetch",
+        "message": "❌ Não use window.fetch() direto. Use fetchJson() ou fetchMutation() de '@/lib/api'."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/lib/api.ts"],
+      "rules": {
+        "no-restricted-globals": "off"
+      }
+    }
+  ]
+}

@@ -1,0 +1,642 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   // ADMIN, AVALIADOR
+  zipCode   String?
+  city      String?
+  address   String?
+  neighborhood String?
+  assignedCities String? @default("[]") @db.Text // JSON array de cidades adicionais atribuídas ao avaliador
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  evaluations           Evaluation[]
+  proposals             Proposal[]
+  assignedEvaluationCases EvaluationCase[] @relation("AssignedEvaluatorCases")
+  createdProfessionalPaymentBatches ProfessionalPaymentBatch[] @relation("CreatedProfessionalPaymentBatches")
+  paidProfessionalPayables          ProfessionalPayable[] @relation("PaidProfessionalPayables")
+  professionalFinancialAudits       ProfessionalFinancialAudit[] @relation("ProfessionalFinancialAuditActors")
+}
+
+model Professional {
+  id        Int      @id @default(autoincrement())
+  name      String
+  cpf       String   @unique
+  phone     String
+  email     String
+  city      String?  // Label canônica no formato "Município - UF"
+  acceptedCities String? @default("[]") @db.Text // JSON array com labels canônicas de cidades aceitas
+  type      String   // ENFERMEIRO, TECNICO_ENFERMAGEM, CUIDADOR
+  gender    String?  // M, F
+  status    String   // ATIVO, INATIVO
+  notes     String?
+  profileData String? @db.Text // JSON com dados cadastrais, experiencia, habilidades e observacoes operacionais descritivas
+
+  // Disponibilidade semanal - JSON string: [{day: 0-6, start: "07:00", end: "19:00"}]
+  availableHours   String?  @db.Text // Horários disponíveis na semana
+  preferredHours   String?  @db.Text // Horários preferidos na semana
+  avoidHours       String?  @db.Text // Horários a evitar na semana
+  unavailableDates String?  @db.Text // Datas indisponíveis - JSON: ["2026-03-25", "2026-04-01"]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  shifts    Shift[]
+  serviceExecutions ServiceExecution[]
+  professionalPayables ProfessionalPayable[]
+  documents ProfessionalDocument[]
+}
+
+model Candidate {
+  id                       Int      @id @default(autoincrement())
+  fullName                 String
+  professionalType         String   // CUIDADOR, TECNICO_ENFERMAGEM, ENFERMEIRO, OUTRO
+  cpf                      String   @unique
+  phone                    String   @unique
+  email                    String   @unique
+  professionalRegistration String?
+  city                     String
+  neighborhoods            String   @default("[]") @db.Text // JSON array de bairros informados
+  weeklyAvailability       String   @db.Text // JSON estruturado por dia, modo e faixas
+  preferredHours           String?  @db.Text // Preferencias semanais - JSON: [{day, start, end}]
+  avoidHours               String?  @db.Text // Horários a evitar na semana - JSON: [{day, start, end}]
+  unavailableDates         String?  @db.Text // Datas especificas bloqueadas - JSON: ["2026-04-10"]
+  status                   String   @default("NOVO") // NOVO, REPROVADO, QUIZ_ENVIADO, APROVADO_NO_QUIZ, REPROVADO_NO_QUIZ, ASSINANDO_CONTRATO, CONTRATO_ASSINADO, CONVERTIDO_EM_PROFISSIONAL, ARQUIVADO
+  source                   String   @default("SITE_PUBLICO") // SITE_PUBLICO
+  notes                    String?
+  interviewDate            DateTime?
+  interviewNotes           String?
+  interviewData            String?  @db.Text // JSON estruturado da ficha completa de entrevista
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  quizAttempts             CandidateQuizAttempt[]
+  candidateContracts       CandidateContract[]
+
+  @@index([status])
+  @@index([professionalType])
+  @@index([createdAt])
+}
+
+model CandidateContract {
+  id                Int      @id @default(autoincrement())
+  candidateId       Int
+  templateId        Int
+  content           String   @db.Text
+  status            String   @default("GERADO") // GERADO, ASSINADO, CANCELADO
+  signatureDate     String?  // Data da assinatura "YYYY-MM-DD"
+  signatureLocation String?
+  signedFileOriginalName String?
+  signedFileStoragePath  String?
+  signedFileMimeType     String?
+  signedFileSizeBytes    Int?
+  signedFileUploadedAt   DateTime?
+  generatedAt       DateTime @default(now())
+  signedAt          DateTime?
+  canceledAt        DateTime?
+
+  candidate Candidate        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  template  ContractTemplate @relation(fields: [templateId], references: [id])
+
+  @@index([candidateId, generatedAt])
+  @@index([status])
+}
+
+model CandidateQuizAttempt {
+  id              Int      @id @default(autoincrement())
+  candidateId     Int
+  professionalType String
+  token           String   @unique
+  status          String   @default("SENT") // SENT, STARTED, COMPLETED, EXPIRED
+  questionOrder   String   @db.Text // JSON array com as chaves das perguntas embaralhadas
+  optionOrder     String   @db.Text // JSON object com a ordem das alternativas por pergunta
+  sentAt          DateTime @default(now())
+  startedAt       DateTime?
+  completedAt     DateTime?
+  expiredAt       DateTime?
+  correctCount    Int?
+  totalQuestions  Int      @default(10)
+  percentage      Float?
+  passed          Boolean?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  answers   CandidateQuizAnswer[]
+
+  @@index([candidateId, createdAt])
+  @@index([status])
+}
+
+model CandidateQuizAnswer {
+  id                 Int      @id @default(autoincrement())
+  attemptId          Int
+  questionKey        String
+  prompt             String
+  selectedOptionKey  String
+  selectedOptionText String
+  correctOptionKey   String
+  correctOptionText  String
+  isCorrect          Boolean
+  explanation        String
+  createdAt          DateTime @default(now())
+
+  attempt CandidateQuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionKey])
+  @@index([attemptId])
+}
+
+model ProfessionalDocument {
+  id             Int      @id @default(autoincrement())
+  professionalId Int
+  kind           String   // PROFILE_PHOTO, FORMATION_DOCUMENT, GENERAL_DOCUMENT
+  originalName   String
+  storagePath    String
+  mimeType       String
+  sizeBytes      Int
+  description    String?
+  createdAt      DateTime @default(now())
+
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+}
+
+model Patient {
+  id               Int      @id @default(autoincrement())
+  name             String
+  cpf              String   @unique
+  phone            String
+  email            String
+  address          String
+  neighborhood     String
+  city             String
+  state            String
+  birthDate        String
+  emergencyContact String
+  emergencyPhone   String
+  status           String   // LEAD, AVALIADO, PROPOSTA_ENVIADA, ACEITO, CONTRATADO, ALOCACAO_PENDENTE, ATIVO
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Preferências de agenda do paciente - JSON strings
+  // scheduleDays: [{day: 0-6, start: "07:00", end: "19:00", hours: 12}]
+  scheduleDays     String?  @db.Text // Dias e horários que precisa de atendimento na semana
+  excludeDates     String?  @db.Text // Datas específicas que NÃO quer atendimento: ["2026-12-25"]
+  scheduleNotes    String?  // Observações sobre agenda
+
+  // Financeiro do paciente
+  paymentDay       Int?     // Dia do mês para pagamento (1-31)
+  paymentType      String?  // MENSAL, SEMESTRAL, ANUAL, INDETERMINADO
+  monthlyValue     Float?   // Valor mensal acordado
+  contractResponsibleCpf String?
+  contractResponsibleAddress String?
+  contractSignatureDate String?
+  contractSignatureLocation String?
+
+  evaluations      Evaluation[]
+  proposals        Proposal[]
+  contracts        Contract[]
+  financialRecords FinancialRecord[]
+  shifts           Shift[]
+  serviceExecutions ServiceExecution[]
+  payments         Payment[]
+  professionalPayables ProfessionalPayable[]
+  leadRequests     LeadRequest[]
+  contacts         PatientContact[]
+  evaluationCases  EvaluationCase[]
+}
+
+model PatientContact {
+  id                   Int      @id @default(autoincrement())
+  patientId            Int
+  name                 String
+  relationship         String?
+  phone                String?
+  email                String?
+  sortOrder            Int      @default(0)
+  isPatient            Boolean  @default(false)
+  isResponsible        Boolean  @default(false)
+  isPrimaryOperational Boolean  @default(false)
+  isPrimaryResponsible Boolean  @default(false)
+  isCommercialContact  Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model Evaluation {
+  id          Int      @id @default(autoincrement())
+  patientId   Int
+  evaluatorId Int
+  status      String   @default("EM_ANDAMENTO") // EM_ANDAMENTO, CONCLUIDA
+  currentStep Int      @default(1) // Etapa atual (1-9)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Etapa 1: Descoberta Detalhada (JSON)
+  discovery       String?  @db.Text // {triggerEvent, currentCareScenario, stressLevel, urgency, urgencyReason, fears[], caregiverHistory, whatKeepsAwake}
+
+  // Dados pessoais do paciente expandidos (JSON)
+  personalData    String?  @db.Text // {fullName, age, sex, weight, height, phone, address, temperament, preferences, negativeTraits, dailyRoutine}
+
+  // Etapa 2: Diagnósticos e Condições (JSON) — IMPACTA NO TIPO DE PROFISSIONAL
+  diagnoses       String?  @db.Text // {neurological[], cardiovascular[], respiratory[], mobility[], endocrine[], psychiatric[], gastro[]}
+  fallHistory     String?  @db.Text // Histórico de quedas
+  assistiveDevices String? @db.Text // Dispositivos de auxílio (JSON array)
+  medications     String?  @db.Text // {volume, medicationList, allergies}
+
+  // Etapa 3: ABEMID Expandido (JSON) — IMPACTA NO TIPO DE PROFISSIONAL
+  abemid          String?  @db.Text // {consciousness, breathing, feeding, medication, skinIntegrity, eliminations}
+
+  // Etapa 4: Escala de Katz (JSON)
+  katzScale       String?  @db.Text // {bathing, dressing, hygiene, transfer, continence, feeding}
+
+  // Etapa 5: Contrato & Segurança - Cláusulas (JSON) — IMPACTA NO CONTRATO
+  contractClauses String?  @db.Text // {medicationSeparation, medicationAdmin, supplies, meals, hygieneBath, laundry, vitalSigns, stimulation, cleaning, externalAccompaniment}
+
+  // Etapa 2: Necessidade de Atendimento (JSON) — ALIMENTA PROPOSTA, PRECIFICAÇÃO E ALOCAÇÃO
+  careNeeds       String?  @db.Text // {careType: "PLANTAO"|"SERVICO", services: [], additionalServices: [], shiftType: "DIURNO"|"NOTURNO"|"INTEGRAL", hoursPerDay: number, shiftsPerMonth: number, notes: string}
+
+  // Etapa 2: Agenda do Paciente (JSON) — ALIMENTA ALOCAÇÃO E CALENDÁRIO
+  careSchedule    String?  @db.Text // {days: [{day: 0-6, start: "07:00", end: "19:00", hours: 12}], monthlyExceptions: number[], yearlyExceptions: string[], notes: string}
+
+  // Etapa 3: Preferências de Match (JSON) — ALIMENTA MATCH PACIENTE↔CUIDADOR
+  matchPreferences String? @db.Text // {preferredGender: "M"|"F"|"INDIFERENTE", requirements: string[], avoidTraits: string[], notes: string}
+
+  // Campos legados mantidos para compatibilidade
+  clinicalCondition  String   @default("")
+  mobility           String   @default("")
+  consciousness      String   @default("")
+  feeding            String   @default("")
+  hygiene            String   @default("")
+  specialNeeds       String   @default("")
+  serviceType        String   @default("")
+  frequency          String   @default("")
+  shift              String   @default("")
+  observations       String   @default("")
+
+  // Resultado da avaliação
+  recommendedProfType String?  // Tipo de profissional recomendado pela avaliação
+  riskLevel           String?  // BAIXO, MEDIO, ALTO, CRITICO
+
+  patient   Patient @relation(fields: [patientId], references: [id])
+  evaluator User    @relation(fields: [evaluatorId], references: [id])
+
+  proposals Proposal[]
+  evaluationCase EvaluationCase?
+}
+
+// Configuração de escalonamento: condição → tipo de profissional mínimo
+model ProfessionalEscalation {
+  id              Int    @id @default(autoincrement())
+  conditionCode   String @unique  // Ex: "ALZHEIMER_AVANCADO", "TRAQUEOSTOMIA"
+  conditionName   String          // Nome legível
+  category        String          // NEUROLOGICO, CARDIOVASCULAR, etc.
+  minProfessional String          // CUIDADOR, TECNICO_ENFERMAGEM, ENFERMEIRO
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Proposal {
+  id             Int       @id @default(autoincrement())
+  patientId      Int
+  evaluationId   Int
+  adminId        Int
+  value          Float     // Valor final calculado
+  description    String
+  serviceDetails String
+  status         String    // RASCUNHO, ENVIADA, ACEITA, RECUSADA
+  sentAt         DateTime?
+  respondedAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  // Tipo de atendimento (herdado da avaliação)
+  careType         String?  // PLANTAO, SERVICO
+
+  // Detalhes de precificação (JSON para rastreabilidade)
+  pricingBreakdown String?  @db.Text // JSON com todo o detalhamento do cálculo
+  paymentMethod    String?  // PIX, BOLETO, CARTAO_CREDITO
+  paymentPeriod    String?  // SEMANAL, MENSAL
+  contractType     String?  // SEMANAL, MENSAL, SEMESTRAL, ANUAL, INDETERMINADO
+  discount         Float?   // Desconto aplicado (%)
+  selectedServices String?  @db.Text // JSON: serviços selecionados com quantidades
+
+  // Período contratual proposto
+  startDate        String?  // Data de início do atendimento "YYYY-MM-DD"
+  endDate          String?  // Data de fim do atendimento "YYYY-MM-DD" (null = indeterminado)
+
+  // Snapshot do template de proposta usado na geração
+  templateId       Int?
+  renderedContent  String?  @db.Text
+
+  patient    Patient    @relation(fields: [patientId], references: [id])
+  evaluation Evaluation @relation(fields: [evaluationId], references: [id])
+  admin      User       @relation(fields: [adminId], references: [id])
+
+  contracts Contract[]
+  professionalPayables ProfessionalPayable[]
+}
+
+model ContractTemplate {
+  id        Int      @id @default(autoincrement())
+  name      String
+  type      String   @default("CONTRATO_PACIENTE")
+  status    String   @default("PUBLICADO") // RASCUNHO, PUBLICADO, ARQUIVADO
+  version   Int      @default(1)
+  description String?
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contracts Contract[]
+  candidateContracts CandidateContract[]
+}
+
+model Contract {
+  id          Int      @id @default(autoincrement())
+  patientId   Int
+  proposalId  Int
+  templateId  Int
+  content     String
+  status      String   // GERADO, ASSINADO, CANCELADO
+  startDate   String?  // Data de início do contrato "YYYY-MM-DD"
+  endDate     String?  // Data de fim do contrato "YYYY-MM-DD" (null = indeterminado)
+  generatedAt DateTime @default(now())
+
+  patient  Patient          @relation(fields: [patientId], references: [id])
+  proposal Proposal         @relation(fields: [proposalId], references: [id])
+  template ContractTemplate @relation(fields: [templateId], references: [id])
+  professionalPayables ProfessionalPayable[]
+}
+
+model FinancialRecord {
+  id          Int       @id @default(autoincrement())
+  patientId   Int?
+  description String
+  type        String    // RECEITA, DESPESA
+  value       Float
+  date        DateTime
+  category    String
+  notes       String?
+  createdAt   DateTime  @default(now())
+
+  patient Patient? @relation(fields: [patientId], references: [id])
+}
+
+model Shift {
+  id             Int      @id @default(autoincrement())
+  patientId      Int
+  professionalId Int
+  date           String   // "2026-03-25"
+  startTime      String   // "07:00"
+  endTime        String   // "19:00"
+  hours          Float    // Duração em horas (max 12)
+  status         String   // RASCUNHO, AGUARDANDO_ACEITE, CONFIRMADO, RECUSADO, NAO_REALIZADO, REALIZADO, REALIZADO_COM_DIVERGENCIA, CANCELADO
+  notes          String?
+
+  // Fluxo de aceite do profissional
+  acceptanceStatus String?  // PENDENTE, ACEITO, RECUSADO, EXPIRADO
+  acceptanceToken  String?  @unique // Token único para link público de aceite (unitário)
+  groupToken       String?  // Token compartilhado para convite agrupado (vários shifts, 1 link)
+  inviteSentAt     DateTime? // Quando o convite foi enviado
+  respondedAt      DateTime? // Quando o profissional respondeu
+
+  // Tipo de alocação
+  allocationType   String?  // AUTO, MANUAL
+
+  // Override de restrições (quando admin agenda profissional indisponível)
+  overrideApplied  Boolean  @default(false)
+  overrideReason   String?  // Motivo/restrições detectadas que foram sobrescritas
+
+  // Override financeiro do plantão (prioridade máxima no contas a pagar)
+  payOverrideAmount Float?
+  payOverrideReason String?
+
+  createdAt      DateTime @default(now())
+
+  patient      Patient      @relation(fields: [patientId], references: [id])
+  professional Professional @relation(fields: [professionalId], references: [id])
+  professionalPayable ProfessionalPayable?
+}
+
+model Payment {
+  id        Int      @id @default(autoincrement())
+  patientId Int
+  dueDate   String   // "2026-04-05"
+  value     Float
+  status    String   // PENDENTE, PAGO, ATRASADO
+  paidAt    String?  // Data do pagamento efetivo
+  notes     String?
+  createdAt DateTime @default(now())
+
+  patient Patient @relation(fields: [patientId], references: [id])
+}
+
+model ServiceExecution {
+  id             Int      @id @default(autoincrement())
+  patientId      Int
+  professionalId Int
+  serviceType    String
+  executionDate  String   // "2026-03-25"
+  startTime      String?  // "09:00"
+  endTime        String?  // "10:00"
+  durationHours  Float?   // Duração operacional real
+  status         String   // RASCUNHO, AGUARDANDO_ACEITE, CONFIRMADO, RECUSADO, NAO_REALIZADO, REALIZADO, REALIZADO_COM_DIVERGENCIA, CANCELADO
+  notes          String?
+  acceptanceStatus String?  // PENDENTE, ACEITO, RECUSADO, EXPIRADO
+  acceptanceToken  String?  @unique
+  groupToken       String?
+  inviteSentAt     DateTime?
+  respondedAt      DateTime?
+  payOverrideAmount Float?
+  payOverrideReason String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  patient      Patient      @relation(fields: [patientId], references: [id])
+  professional Professional @relation(fields: [professionalId], references: [id])
+  professionalPayable ProfessionalPayable?
+}
+
+model ProfessionalPaymentBatch {
+  id              Int      @id @default(autoincrement())
+  reference       String   @unique
+  paymentDate     String
+  status          String   // ABERTO, FECHADO, PROCESSADO, CANCELADO
+  notes           String?
+  createdByUserId Int
+  createdAt       DateTime @default(now())
+
+  createdByUser User @relation("CreatedProfessionalPaymentBatches", fields: [createdByUserId], references: [id])
+  payables      ProfessionalPayable[]
+}
+
+model ProfessionalPayable {
+  id                Int      @id @default(autoincrement())
+  professionalId    Int
+  patientId         Int?
+  proposalId        Int?
+  contractId        Int?
+  shiftId           Int?     @unique
+  serviceExecutionId Int?    @unique
+  sourceType        String   // SHIFT, SERVICE
+  sourceDate        String   // "2026-03-25"
+  dueDate           String   // "2026-04-04"
+  competence        String   // "2026-03"
+  status            String   // PREVISTO, PENDENTE, ELEGIVEL, PAGO, VENCIDO, CANCELADO, AJUSTADO, CONTESTADO
+  amount            Float
+  calculationBase   String?  @db.Text
+  pricingSnapshot   String?  @db.Text
+  contractSnapshot  String?  @db.Text
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  paidAt            String?
+  paidByUserId      Int?
+  paymentBatchId    Int?
+  adjustmentReason  String?
+  cancellationReason String?
+
+  professional    Professional            @relation(fields: [professionalId], references: [id])
+  patient         Patient?                @relation(fields: [patientId], references: [id])
+  proposal        Proposal?               @relation(fields: [proposalId], references: [id])
+  contract        Contract?               @relation(fields: [contractId], references: [id])
+  shift           Shift?                  @relation(fields: [shiftId], references: [id])
+  serviceExecution ServiceExecution?      @relation(fields: [serviceExecutionId], references: [id])
+  paidByUser      User?                   @relation("PaidProfessionalPayables", fields: [paidByUserId], references: [id])
+  paymentBatch    ProfessionalPaymentBatch? @relation(fields: [paymentBatchId], references: [id])
+  audits          ProfessionalFinancialAudit[]
+}
+
+model ProfessionalFinancialAudit {
+  id             Int      @id @default(autoincrement())
+  payableId      Int
+  action         String
+  previousStatus String?
+  newStatus      String?
+  previousAmount Float?
+  newAmount      Float?
+  reason         String?
+  actorUserId    Int?
+  createdAt      DateTime @default(now())
+
+  payable   ProfessionalPayable @relation(fields: [payableId], references: [id], onDelete: Cascade)
+  actorUser User?               @relation("ProfessionalFinancialAuditActors", fields: [actorUserId], references: [id])
+}
+
+// Solicitações de orçamento vindas da landing page (público, sem auth)
+model LeadRequest {
+  id               Int      @id @default(autoincrement())
+
+  // Step 1 — Relação
+  relationship     String   // parente, proprio, amigo, poder_publico
+  isUrgent         Boolean  @default(false) // Botão "Preciso URGENTE!"
+
+  // Step 2 — Dados do Solicitante
+  requesterName    String
+  requesterPhone   String
+  requesterEmail   String?
+  requesterCpf     String?
+
+  // Step 3 — Paciente
+  patientCity      String
+  patientAge       Int?
+
+  // Step 4 — Cuidado
+  healthCondition  String   // locomotion, post_op, chronic, dementia, bedridden, other
+  careType         String   // domiciliar, hospitalar
+
+  // Step 5 — Detalhes
+  desiredPeriod    String   // 6h, 12h, 24h, outro
+  customPeriod     String?  // Se período = outro
+  urgency          String   // normal, alta, urgente
+  notes            String?
+
+  // Referência ao paciente criado (LEAD)
+  patientId        Int?
+  patient          Patient? @relation(fields: [patientId], references: [id])
+
+  // Controle
+  status           String   @default("NOVO") // NOVO, VISUALIZADO, CONTATADO, CONVERTIDO, DESCARTADO
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  evaluationCase   EvaluationCase?
+}
+
+model EvaluationCase {
+  id                  Int       @id @default(autoincrement())
+  leadId              Int       @unique
+  patientId           Int?
+  city                String
+  assignedEvaluatorId Int?
+  evaluationId        Int?      @unique
+  status              String    @default("DISPONIVEL") // DISPONIVEL, ATRIBUIDO, EM_AVALIACAO, CONCLUIDO, CANCELADO
+  assignedAt          DateTime?
+  startedAt           DateTime?
+  completedAt         DateTime?
+  cancelledAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  lead              LeadRequest  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  patient           Patient?     @relation(fields: [patientId], references: [id])
+  assignedEvaluator User?        @relation("AssignedEvaluatorCases", fields: [assignedEvaluatorId], references: [id])
+  evaluation        Evaluation?  @relation(fields: [evaluationId], references: [id])
+}
+
+// Configuração de precificação (singleton - sempre id=1)
+model PricingConfig {
+  id        Int      @id @default(autoincrement())
+
+  // Valores base por plantão de 12h (JSON): {"CUIDADOR": 180, "TECNICO_ENFERMAGEM": 300, "ENFERMEIRO": 360}
+  baseValues    String  @default("{}") @db.Text
+
+  // Adicionais percentuais (JSON): {"segundoPaciente": 50, "noturno": 20, "fimDeSemana": 20, "feriado": 20, "altoRisco": 15, "acidenteTrabalho": 0, "adicionalAtividade": 0, "atEscalaComHoras": true, "aaEscalaComHoras": true}
+  additionals   String  @default("{}") @db.Text
+
+  // Margem e lucro (JSON): {"margem": 32, "lucroFixo": 0, "iss": 6, "lucroFixoEscalaComHoras": false, "aplicarTaxaAntesDesconto": false}
+  marginConfig  String  @default("{}") @db.Text
+
+  // Fator por hora (JSON): {"1": 20, "2": 28, "3": 36, "4": 44, "5": 52, "6": 60, "7": 67, "8": 74, "9": 80, "10": 86, "11": 93, "12": 100}
+  hourlyFactors String  @default("{}") @db.Text
+
+  // Taxas de pagamento (JSON array): [{"method": "PIX", "period": "Semanal", "rate": 0, "active": true}, ...]
+  paymentFees   String  @default("[]") @db.Text
+
+  // Minicustos (JSON array): [{"code": "VISITA_SUPERVISAO", "name": "Visita de supervisão", "value": 35, "scaleWithHours": false, "singleCharge": false, "activeByDefault": true, "optionalOnClose": true}, ...]
+  miniCosts     String  @default("[]") @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Tipos de serviço configuráveis (plantão vs. serviço avulso)
+model ServiceType {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique  // PLANTAO_12H, BANHO, TROCA_CURATIVO, etc.
+  name        String            // "Plantão 12h", "Banho", "Troca de Curativo"
+  category    String            // PLANTAO, SERVICO, SERVICO_ADICIONAL_PLANTAO
+  baseHours   Float?            // Horas base (12 para plantão, null para serviço)
+  defaultDurationHours Float?   // Duração padrão operacional do serviço
+  fixedValue  Float?            // Valor fixo (para serviços avulsos que não usam tabela de precificação)
+  usePricing  Boolean  @default(true) // Se usa a tabela de precificação ou valor fixo
+  allowedProfessionalTypes String @default("[]") @db.Text // JSON array: ["CUIDADOR", "TECNICO_ENFERMAGEM"]
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

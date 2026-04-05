@@ -1,0 +1,5 @@
+ALTER TABLE "Professional"
+ADD COLUMN IF NOT EXISTS "avoidHours" TEXT;
+
+ALTER TABLE "Candidate"
+ADD COLUMN IF NOT EXISTS "avoidHours" TEXT;

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Proposta - Mãos Amigas</title>
+    <style>
+        @page { size: A4; margin: 1cm; }
+        body { background-color: #ffffff; margin: 0; padding: 0; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        .container { font-family: Arial, Helvetica, sans-serif; color: #3f3f3f; width: 100%; max-width: 100%; box-sizing: border-box; padding: 20px; border: 1px solid #dddddd; margin: 0 auto; font-size: 13px; }
+
+        .main-header { display: flex; align-items: center; margin-bottom: 15px; margin-top: 0; }
+        .logo { max-height: 50px; width: auto; margin-right: 15px; }
+        .header-text-container { display: flex; flex-direction: column; }
+        .header-title { color: #12b7b0; margin: 0; font-size: 26px; line-height: 1; }
+        .slogan { color: #666666; font-size: 12px; margin: 4px 0 0 0; }
+        .divider { border: none; border-top: 2px solid #12b7b0; margin-bottom: 15px; }
+
+        .client-info { color: #7a7a7a; font-size: 12px; margin-bottom: 20px; line-height: 1.4; text-align: justify; }
+        .main-title { color: #12b7b0; text-align: center; margin-bottom: 5px; font-size: 20px; margin-top: 0; }
+        .subtitle { color: #4a4a4a; text-align: center; font-size: 13px; margin-bottom: 25px; }
+
+        .section-box { background-color: #12b7b0; color: #ffffff; padding: 6px 12px; font-weight: bold; font-size: 14px; margin-bottom: 10px; border-radius: 3px; }
+        .text-body { margin-bottom: 10px; line-height: 1.5; margin-top: 0; text-align: justify; }
+        .list { list-style-type: none; padding-left: 0; line-height: 1.5; margin-bottom: 15px; margin-top: 0; text-align: justify; }
+        .bullet { color: #12b7b0; font-size: 16px; vertical-align: middle; }
+
+        .table { width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 13px; }
+        .table th { padding: 8px; background-color: #12b7b0; color: #ffffff; text-align: left; }
+        .table td { padding: 8px; color: #3f3f3f; }
+        .table tr.alt { background-color: #f3f3f3; border-bottom: 1px solid #dddddd; }
+
+        .footer { border-top: 2px solid #12b7b0; padding-top: 10px; text-align: center; color: #8a8a8a; font-size: 11px; line-height: 1.4; margin-bottom: 0; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        <div class="main-header">
+            <img src="/logo-maos-amigas.png" alt="Logo Mãos Amigas" class="logo">
+            <div class="header-text-container">
+                <h1 class="header-title">Mãos Amigas</h1>
+                <div class="slogan">Excelência e carinho no conforto do seu lar.</div>
+            </div>
+        </div>
+        <hr class="divider">
+
+        <div class="client-info">
+            <strong>Aos cuidados de:</strong> {{nome_responsavel_principal}} ({{relacao_responsavel_principal}})<br>
+            <strong>Local de Atendimento:</strong> {{cidade_paciente}}<br>
+            <strong>Data da Proposta:</strong> {{data_proposta}}
+        </div>
+
+        <h2 class="main-title">Proposta de Atendimento Domiciliar</h2>
+        <div class="subtitle">Planejamento personalizado para o conforto e segurança de {{nome_paciente}}</div>
+
+        <div class="section-box">1. Avaliação e Necessidades</div>
+        <p class="text-body">
+            Com base em nossa avaliação cuidadosa, estruturamos um plano de atendimento voltado para as necessidades específicas do(a) paciente ({{idade_paciente}}). O foco central da nossa equipe será o suporte adequado ao seguinte quadro: <strong>{{quadro_clinico}}</strong>.
+        </p>
+        <p class="text-body">
+            Nossa abordagem visa garantir a dignidade e a qualidade de vida, respeitando rigorosamente a seguinte rotina e necessidades especiais: <em>{{necessidades_especiais}}</em>.
+        </p>
+
+        <div class="section-box">2. Detalhamento do Serviço Prestado</div>
+
+        {{#se tipo_cuidado == "PLANTAO"}}
+        <p class="text-body" style="margin-bottom: 5px;">O atendimento será realizado no formato de <strong>Plantão de Cuidados ({{tipo_profissional}})</strong>, com a seguinte estrutura de agenda:</p>
+        <ul class="list">
+            <li><span class="bullet">&bull;</span> <strong>Frequência:</strong> {{frequencia}}</li>
+            <li><span class="bullet">&bull;</span> <strong>Turno:</strong> {{turno}} ({{horas_dia}} horas/dia)</li>
+            <li><span class="bullet">&bull;</span> <strong>Atividades Principais:</strong> Auxílio nas atividades de vida diária, higiene, mobilidade e controle da rotina estipulada.</li>
+        </ul>
+        {{/se}}
+
+        {{#se tipo_cuidado == "SERVICO"}}
+        <p class="text-body" style="margin-bottom: 5px;">O atendimento será realizado no formato de <strong>Serviço Específico ({{tipo_servico}})</strong>, focado na resolução pontual com um profissional qualificado ({{tipo_profissional}}).</p>
+        <ul class="list">
+            <li><span class="bullet">&bull;</span> <strong>Detalhes do Procedimento:</strong> {{detalhes_servico}}</li>
+            <li><span class="bullet">&bull;</span> <strong>Frequência Estimada:</strong> {{frequencia}}</li>
+        </ul>
+        {{/se}}
+
+        {{#se tipo_cuidado == "HIBRIDO"}}
+        <p class="text-body" style="margin-bottom: 5px;">O atendimento será realizado no formato de <strong>Plano Híbrido</strong>, combinando plantões e serviços específicos conforme a necessidade assistencial do caso.</p>
+        <ul class="list">
+            <li><span class="bullet">&bull;</span> <strong>Frequência:</strong> {{frequencia}}</li>
+            <li><span class="bullet">&bull;</span> <strong>Agenda prevista:</strong> {{agenda_dias}}</li>
+            <li><span class="bullet">&bull;</span> <strong>Detalhes do Procedimento:</strong> {{detalhes_servico}}</li>
+        </ul>
+        {{/se}}
+
+        <div class="section-box">3. Investimento Mensal Projetado</div>
+        <table class="table">
+            <tr>
+                <th style="width: 70%;">Descrição do Serviço Solicitado</th>
+                <th style="text-align: right; width: 30%;">Valor Mensal Estimado</th>
+            </tr>
+
+            {{#se tipo_cuidado == "PLANTAO"}}
+            <tr class="alt">
+                <td>Cobertura de {{plantoes_mes}} plantões mensais ({{tipo_servico}})</td>
+                <td style="text-align: right; font-weight: bold; color: #12b7b0;">{{valor}}</td>
+            </tr>
+            {{/se}}
+
+            {{#se tipo_cuidado == "SERVICO"}}
+            <tr class="alt">
+                <td>Realização de {{quantidade_servicos_mes}} serviços no mês ({{tipo_servico}})</td>
+                <td style="text-align: right; font-weight: bold; color: #12b7b0;">{{valor}}</td>
+            </tr>
+            {{/se}}
+
+            {{#se tipo_cuidado == "HIBRIDO"}}
+            <tr class="alt">
+                <td>Atendimento híbrido com plantões e serviços programados</td>
+                <td style="text-align: right; font-weight: bold; color: #12b7b0;">{{valor}}</td>
+            </tr>
+            {{/se}}
+        </table>
+
+        <p class="text-body" style="font-size: 12px; color: #666;">
+            <em>* O método de pagamento acordado para esta proposta é: {{metodo_pagamento}}. O valor e a estrutura desta proposta possuem validade de 7 dias a partir da data de emissão.</em>
+        </p>
+
+        <div class="footer" style="margin-top: 30px;">
+            <strong>Mãos Amigas</strong><br>
+            Agradecemos a confiança em nossa equipe. Estamos à disposição para iniciar o atendimento assim que houver a aprovação.<br>
+            www.maosamigas.com.br | Contato Corporativo
+        </div>
+
+    </div>
+
+</body>
+</html>

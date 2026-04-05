@@ -1,0 +1,54 @@
+
+import { z as _z } from 'zod';
+
+export const createFinancialRecordSchema = _z.object({
+  description: _z.string(),
+  amount: _z.number(),
+  type: _z.enum(['RECEITA', 'DESPESA']),
+  date: _z.string(),
+  status: _z.enum(['PENDENTE', 'PAGO', 'ATRASADO']),
+  professionalId: _z.number().int().positive().optional().nullable(),
+  patientId: _z.number().int().positive().optional().nullable(),
+  contractId: _z.number().int().positive().optional().nullable(),
+  serviceId: _z.number().int().positive().optional().nullable()
+});
+
+export const updateFinancialRecordSchema = createFinancialRecordSchema.partial();
+
+export const updatePayableSchema = _z.object({
+  status: _z.enum(['PREVISTO', 'PENDENTE', 'ELEGIVEL', 'PAGO', 'VENCIDO', 'CANCELADO', 'AJUSTADO', 'CONTESTADO']).optional(),
+  amount: _z.number().optional(),
+  notes: _z.string().optional().nullable(),
+  paidAt: _z.string().optional().nullable(),
+  adjustmentReason: _z.string().optional().nullable(),
+  cancellationReason: _z.string().optional().nullable(),
+  contestReason: _z.string().optional().nullable()
+});
+
+export const syncPayablesSchema = _z.object({
+  professionalId: _z.number().int().positive().optional().nullable(),
+  patientId: _z.number().int().positive().optional().nullable(),
+  sourceType: _z.enum(['SHIFT', 'SERVICE']).optional().nullable()
+});
+
+export const processPaymentBatchSchema = _z.object({
+  payableIds: _z.array(_z.number().int().positive()),
+  paymentDate: _z.string(),
+  notes: _z.string().optional().nullable()
+});
+
+export const generatePaymentSchema = _z.object({
+  patientId: _z.number().int().positive(),
+  month: _z.string()
+});
+
+export const calculatePricingSchema = _z.object({
+  professionalType: _z.enum(['ENFERMEIRO', 'TECNICO_ENFERMAGEM', 'CUIDADOR']),
+  durationHours: _z.number().optional(),
+  feePercentage: _z.number().optional(),
+  minimumFee: _z.number().optional(),
+  isOvernight: _z.boolean().optional(),
+  isWeekend: _z.boolean().optional(),
+  isHoliday: _z.boolean().optional(),
+  patientCount: _z.number().optional()
+});

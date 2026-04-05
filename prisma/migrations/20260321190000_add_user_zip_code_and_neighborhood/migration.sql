@@ -1,0 +1,2 @@
+ALTER TABLE "User" ADD COLUMN "zipCode" TEXT;
+ALTER TABLE "User" ADD COLUMN "neighborhood" TEXT;
